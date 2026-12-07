@@ -80,7 +80,10 @@ describe.each([
     expect(r.definiu.map((d) => (d ? "SIM" : null))).toEqual(x.definiu);
     expect(r.nivelFinal).toBe(x.nivelFinal);
     expect(r.designacao).toBe(x.designacao);
-    expect(r.determinante).toBe(x.determinante);
+    // A planilha usa o máximo das etapas; o sistema usa a média (sem sugestão de
+    // gatilhos nestes dois exemplos), e o nível coincide.
+    expect(r.sugestaoGatilhos).toBeNull();
+    expect(r.determinante).toBe("Média das etapas");
     expect(r.oQueMudaria.map((m) => (m.jaE ? "já é" : "ainda não"))).toEqual(x.jaE);
   });
 
@@ -157,11 +160,37 @@ describe("regras de fronteira", () => {
     expect(r.opcaoLogistica).toBe("Municipal");
   });
 
-  it("um gatilho eleva a 3; três gatilhos elevam a 4", () => {
+  it("com um gatilho, a etapa 3 entra só na média das etapas", () => {
     const um = calcularEnquadramento(base({ participantesDia: 50, percentualAereo: 21 }), periodo);
     expect(um.etapa3).toBe(3);
-    expect(um.nivelFinal).toBe(3);
-    expect(um.determinante).toBe("Gatilho automático");
+    expect(um.sugestaoGatilhos).toBeNull();
+    // (1 + 1 + 3) / 3 = 1,67 => 2
+    expect(um.nivelFinal).toBe(2);
+    expect(um.determinante).toBe("Média das etapas");
+  });
+
+  it("exemplo da tela: etapas 2, 2, 3 e 2 dão Nível 2", () => {
+    const complexidade = V3_16.criteriosComplexidade.map((c, i) =>
+      i === CRITERIO_LOGISTICA ? null : c.opcoes[1]!,
+    );
+    const r = calcularEnquadramento(
+      base({ participantesDia: 100, percentualAereo: 21, complexidade, elevacaoTecnica: 2 }),
+      periodo,
+    );
+    expect([r.etapa1, r.etapa2, r.etapa3, r.elevacao]).toEqual([2, 2, 3, 2]);
+    expect(r.nivelFinal).toBe(2);
+  });
+
+  it("dois gatilhos sugerem o reenquadramento; três sugerem o Nível 4", () => {
+    const dois = calcularEnquadramento(
+      base({ participantesDia: 50, percentualAereo: 21, itinerante: "Sim" }),
+      periodo,
+    );
+    expect(dois.nivelPelasEtapas).toBe(2);
+    expect(dois.sugestaoGatilhos?.nivel).toBe(3);
+    expect(dois.sugestaoRejeitada).toBe(false);
+    expect(dois.nivelFinal).toBe(3);
+    expect(dois.determinante).toBe("Gatilho automático");
     const tres = calcularEnquadramento(
       base({
         participantesDia: 50,
@@ -172,7 +201,42 @@ describe("regras de fronteira", () => {
       periodo,
     );
     expect(tres.gatilhosAcionados).toBe(3);
+    expect(tres.sugestaoGatilhos?.nivel).toBe(4);
     expect(tres.nivelFinal).toBe(4);
+  });
+
+  it("sugestão rejeitada: vale a média; gatilho novo reabre a decisão", () => {
+    const ficha = base({ participantesDia: 50, percentualAereo: 21, itinerante: "Sim" });
+    const antes = calcularEnquadramento(ficha, periodo);
+    const rejeicaoGatilhos = {
+      gatilhos: antes.sugestaoGatilhos!.gatilhos,
+      nivelSugerido: 3 as const,
+      nivelMantido: 2,
+      motivo: "Voos fretados e roteiro curto",
+      responsavel: "Comissão",
+      em: "2026-12-01T10:00:00Z",
+    };
+    const rejeitada = calcularEnquadramento({ ...ficha, rejeicaoGatilhos }, periodo);
+    expect(rejeitada.sugestaoRejeitada).toBe(true);
+    expect(rejeitada.nivelFinal).toBe(2);
+    expect(rejeitada.determinante).toBe("Média das etapas");
+
+    const novoGatilho = calcularEnquadramento(
+      { ...ficha, diariasHospedagem: 501, rejeicaoGatilhos },
+      periodo,
+    );
+    expect(novoGatilho.sugestaoRejeitada).toBe(false);
+    expect(novoGatilho.nivelFinal).toBe(4);
+  });
+
+  it("dois gatilhos sem nível acima da média não geram sugestão", () => {
+    const r = calcularEnquadramento(
+      base({ participantesDia: 1500, percentualAereo: 21, itinerante: "Sim" }),
+      periodo,
+    );
+    // (4 + 1 + 3) / 3 = 2,67 => 3, igual à etapa 3
+    expect(r.sugestaoGatilhos).toBeNull();
+    expect(r.nivelFinal).toBe(3);
   });
 
   it("limites dos gatilhos são estritos (mais de 10, mais de 20%, mais de 500…)", () => {
@@ -206,15 +270,16 @@ describe("regras de fronteira", () => {
     const r = calcularEnquadramento(base({ participantesDia: 50, elevacaoTecnica: 3 }), periodo);
     expect(r.conferenciaElevacao).toBe("FALTA A JUSTIFICATIVA");
     expect(r.pendencias).toContain("A elevação técnica exige justificativa.");
-    // Como na planilha, o número entra no máximo; quem bloqueia é a confirmação.
-    expect(r.nivelFinal).toBe(3);
-    expect(r.determinante).toBe("Elevação técnica");
+    // O número entra na média, (1 + 1 + 1 + 3) / 4 = 1,5 => 2; quem bloqueia é a confirmação.
+    expect(r.nivelFinal).toBe(2);
+    expect(r.determinante).toBe("Média das etapas");
   });
 
-  it("elevação abaixo do nível calculado não muda nada", () => {
+  it("elevação abaixo do maior nível também entra na média", () => {
     const r = calcularEnquadramento(base({ participantesDia: 600, elevacaoTecnica: 2 }), periodo);
     expect(r.conferenciaElevacao).toBe("SEM ELEVAÇÃO");
-    expect(r.nivelFinal).toBe(3);
+    // (3 + 1 + 1 + 2) / 4 = 1,75 => 2
+    expect(r.nivelFinal).toBe(2);
   });
 
   it("aponta opção de complexidade abaixo do que os dados indicam", () => {

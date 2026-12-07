@@ -78,6 +78,7 @@ import {
   obterFicha,
   salvarFicha,
   confirmarEnquadramento,
+  decidirSugestaoGatilhos,
   listarEnquadramentos,
   obterAcompanhamento,
   marcarRequisito,
@@ -86,6 +87,7 @@ import {
 import type {
   salvarFichaSchema,
   confirmarSchema,
+  decidirSugestaoSchema,
   marcarRequisitoSchema,
 } from "@/servidor/servicos/governanca.server";
 import {
@@ -217,6 +219,11 @@ export const enquadramentoConfirmar = createServerFn({ method: "POST" })
   .middleware([autenticado])
   .validator((d: z.input<typeof confirmarSchema>) => d)
   .handler(({ context, data }) => confirmarEnquadramento(context.usuarioId, data));
+
+export const sugestaoGatilhosDecidir = createServerFn({ method: "POST" })
+  .middleware([autenticado])
+  .validator((d: z.input<typeof decidirSugestaoSchema>) => d)
+  .handler(({ context, data }) => decidirSugestaoGatilhos(context.usuarioId, data));
 
 export const enquadramentosListar = createServerFn({ method: "POST" })
   .middleware([autenticado])

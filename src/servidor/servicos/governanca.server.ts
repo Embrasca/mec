@@ -3,6 +3,7 @@ import {
   caracterizacaoSchema,
   caracterizacaoVazia,
   type Caracterizacao,
+  type RejeicaoGatilhos,
 } from "@/domain/metodologia/caracterizacao";
 import { calcularEnquadramento, type Enquadramento } from "@/domain/metodologia/nivel";
 import { METODOLOGIA_ID, V3_16, type Nivel } from "@/domain/metodologia/v3_16";
@@ -62,7 +63,13 @@ export async function salvarFicha(atorId: string, entrada: z.input<typeof salvar
   return comoUsuario(atorId, async (sql) => {
     const evento = await eventoVisivel(sql, d.eventoId);
     if (!evento.podeEditar) throw new ErroDeNegocio("Seu papel neste evento é só de consulta.");
-    const json = JSON.stringify(d.dados);
+    // A rejeição da sugestão dos gatilhos é decisão do gestor e tem rota própria:
+    // salvar a ficha mantém o que está no banco, seja o que for que veio da tela.
+    const [anterior] = await sql<{ rejeicao: unknown }>(
+      `select dados->'rejeicaoGatilhos' as rejeicao from caracterizacoes where evento_id = $1`,
+      [d.eventoId],
+    );
+    const json = JSON.stringify({ ...d.dados, rejeicaoGatilhos: anterior?.rejeicao ?? null });
     const gravada =
       d.versao === 0
         ? await sql(
@@ -161,6 +168,89 @@ export async function confirmarEnquadramento(
       detalhes: { nivel: r.nivelFinal, nivelAnterior: atual },
     });
     return { nivel: r.nivelFinal as Nivel, tipo };
+  });
+}
+
+export const decidirSugestaoSchema = z.discriminatedUnion("decisao", [
+  z.object({
+    decisao: z.literal("rejeitar"),
+    eventoId: z.string().uuid(),
+    /** Versão da ficha na tela. */
+    versao: z.number().int().min(1),
+    /** Nível sugerido que a pessoa viu: se o cálculo mudou no meio, pede para revisar. */
+    nivelSugeridoVisto: z.number().int().min(3).max(4),
+    responsavel: z.string().trim().min(1, "Informe o responsável.").max(200),
+    motivo: z.string().trim().min(1, "Explique por que o reenquadramento foi rejeitado.").max(4000),
+  }),
+  z.object({
+    decisao: z.literal("reconsiderar"),
+    eventoId: z.string().uuid(),
+    versao: z.number().int().min(1),
+  }),
+]);
+
+/**
+ * Rejeita (ou desfaz a rejeição de) o reenquadramento sugerido pelos gatilhos.
+ * Rejeitado, o nível calculado volta a ser a média das etapas.
+ */
+export async function decidirSugestaoGatilhos(
+  atorId: string,
+  entrada: z.input<typeof decidirSugestaoSchema>,
+) {
+  const d = decidirSugestaoSchema.parse(entrada);
+  return comoUsuario(atorId, async (sql) => {
+    const ficha = await lerFicha(sql, d.eventoId);
+    if (!ficha.evento.podeGerir)
+      throw new ErroDeNegocio("Apenas o gestor do evento decide sobre o reenquadramento.");
+    if (ficha.versao !== d.versao)
+      throw new ErroDeNegocio(
+        "Outra pessoa salvou a ficha enquanto você editava. Recarregue para ver a versão atual.",
+      );
+    const r = ficha.resultado;
+    let rejeicao: RejeicaoGatilhos | null = null;
+    if (d.decisao === "rejeitar") {
+      if (!r.sugestaoGatilhos || r.sugestaoRejeitada || r.nivelPelasEtapas === null)
+        throw new ErroDeNegocio("Não há reenquadramento sugerido pelos gatilhos para rejeitar.");
+      if (r.sugestaoGatilhos.nivel !== d.nivelSugeridoVisto)
+        throw new ErroDeNegocio("A sugestão mudou. Revise o resultado e decida de novo.");
+      rejeicao = {
+        gatilhos: r.sugestaoGatilhos.gatilhos,
+        nivelSugerido: r.sugestaoGatilhos.nivel as 3 | 4,
+        nivelMantido: r.nivelPelasEtapas,
+        motivo: d.motivo,
+        responsavel: d.responsavel,
+        em: new Date().toISOString(),
+      };
+    } else if (!ficha.dados.rejeicaoGatilhos) {
+      throw new ErroDeNegocio("Não há rejeição registrada para reconsiderar.");
+    }
+    const gravada = await sql(
+      `update caracterizacoes
+         set dados = jsonb_set(dados, '{rejeicaoGatilhos}', $2::jsonb), versao = versao + 1,
+             atualizado_por = $3, atualizado_em = now()
+       where evento_id = $1 and versao = $4 returning versao`,
+      [d.eventoId, JSON.stringify(rejeicao), atorId, d.versao],
+    );
+    if (gravada.length === 0)
+      throw new ErroDeNegocio(
+        "Outra pessoa salvou a ficha enquanto você editava. Recarregue para ver a versão atual.",
+      );
+    await auditar(sql, {
+      usuarioId: atorId,
+      eventoId: d.eventoId,
+      acao: d.decisao === "rejeitar" ? "rejeitar_reenquadramento" : "reconsiderar_reenquadramento",
+      entidade: "caracterizacao",
+      entidadeId: d.eventoId,
+      detalhes: rejeicao
+        ? {
+            nivelSugerido: rejeicao.nivelSugerido,
+            nivelMantido: rejeicao.nivelMantido,
+            gatilhos: rejeicao.gatilhos,
+            motivo: rejeicao.motivo,
+          }
+        : { rejeicaoAnterior: ficha.dados.rejeicaoGatilhos },
+    });
+    return lerFicha(sql, d.eventoId);
   });
 }
 

@@ -328,11 +328,7 @@
         "9 Digital": 0.0825,
         "10 Fugitivas": 0
       },
-      "porEscopo": [
-        1.42911093,
-        0.4147497,
-        63.73729204
-      ]
+      "porEscopo": [1.42911093, 0.4147497, 63.73729204]
     },
     "mensagemNivel": "NÍVEL 3: escolha o item na coluna B e digite a quantidade na coluna D. Escreva de onde veio cada número na coluna P. Neste nível, separe a estimativa por categoria e trate primeiro as que mais pesam."
   },
@@ -737,11 +733,7 @@
         "9 Digital": 0.0935,
         "10 Fugitivas": 0
       },
-      "porEscopo": [
-        1.085065706,
-        0.37788306,
-        58.62728223
-      ]
+      "porEscopo": [1.085065706, 0.37788306, 58.62728223]
     },
     "mensagemNivel": "NÍVEL 3: item, quantidade e qualidade do dado são obrigatórios. Toda estimativa (nota 2 ou menos) exige a premissa. A evidência é obrigatória, toda fonte com 5% ou mais do total exige dado medido e o fator precisa estar definido."
   }
