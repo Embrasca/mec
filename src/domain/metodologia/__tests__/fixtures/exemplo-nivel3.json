@@ -55,18 +55,7 @@
     "totalModal": 100,
     "conferenciaModal": "OK",
     "etapa1": 3,
-    "pontos": [
-      2,
-      2,
-      2,
-      2,
-      2,
-      3,
-      3,
-      1,
-      2,
-      2
-    ],
+    "pontos": [2, 2, 2, 2, 2, 3, 3, 1, 2, 2],
     "totalPontos": 21,
     "etapa2": 3,
     "gatilhos": [
@@ -86,12 +75,7 @@
     "gatilhosAcionados": 2,
     "etapa3": 3,
     "conferenciaElevacao": "SEM ELEVAÇÃO",
-    "definiu": [
-      "SIM",
-      "SIM",
-      "SIM",
-      null
-    ],
+    "definiu": ["SIM", "SIM", "SIM", null],
     "nivelFinal": 3,
     "designacao": "Nível 3 - Evento de médio impacto climático",
     "determinante": "Número de participantes por dia",

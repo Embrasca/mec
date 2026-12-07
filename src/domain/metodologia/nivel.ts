@@ -3,10 +3,17 @@
  * MEC/GIZ v3.16, célula a célula. As referências entre colchetes apontam a
  * célula da planilha que cada valor espelha.
  *
+ * Regra do nível final (do sistema, diferente da planilha, que usa o máximo):
+ * - o nível é a média das etapas 1 a 4 (a etapa 4 só entra se preenchida),
+ *   arredondada para o inteiro mais próximo (meio sobe);
+ * - com 2 ou mais gatilhos acionados, o resultado da etapa 3 é SUGERIDO como
+ *   reenquadramento quando for maior que a média. Sugestão aceita: vale a etapa 3.
+ *   Sugestão rejeitada pelo gestor: vale a média.
+ *
  * Função pura, sem banco e sem relógio: o mesmo resultado no navegador, no
  * servidor e nos testes que comparam com a planilha.
  */
-import type { Caracterizacao, PeriodoDoEvento } from "./caracterizacao";
+import type { Caracterizacao, PeriodoDoEvento, RejeicaoGatilhos } from "./caracterizacao";
 import {
   ALEGACAO_CARBONO_NEUTRO,
   CRITERIO_LOGISTICA,
@@ -16,6 +23,7 @@ import {
 } from "./v3_16";
 
 export type Determinante =
+  | "Média das etapas"
   | "Número de participantes por dia"
   | "Gatilho automático"
   | "Pontuação de complexidade"
@@ -25,6 +33,16 @@ export interface Gatilho {
   condicao: string;
   situacao: string;
   acionado: boolean;
+}
+
+/** Mínimo de gatilhos acionados para sugerir o reenquadramento por gatilho. */
+export const MINIMO_GATILHOS_PARA_SUGERIR = 2;
+
+export interface SugestaoGatilhos {
+  /** Nível indicado pela etapa 3. */
+  nivel: Nivel;
+  /** Condições acionadas. */
+  gatilhos: string[];
 }
 
 export interface Divergencia {
@@ -50,6 +68,12 @@ export interface Enquadramento {
   elevacao: Nivel | null; // [C97]
   conferenciaElevacao: "SEM ELEVAÇÃO" | "OK" | "FALTA A JUSTIFICATIVA"; // [C99]
   definiu: [boolean, boolean, boolean, boolean]; // [D103:D106]
+  /** Média das etapas preenchidas, arredondada. Nulo enquanto a etapa 1 estiver vazia. */
+  nivelPelasEtapas: Nivel | null;
+  /** Reenquadramento sugerido pelos gatilhos (2 ou mais), quando acima da média. */
+  sugestaoGatilhos: SugestaoGatilhos | null;
+  /** O gestor rejeitou a sugestão: vale a média das etapas. */
+  sugestaoRejeitada: boolean;
   nivelFinal: Nivel | null; // [C108]
   designacao: string | null; // [D108]
   determinante: Determinante | null; // [C109]
@@ -156,23 +180,30 @@ export function calcularEnquadramento(c: Caracterizacao, periodo: PeriodoDoEvent
         : "FALTA A JUSTIFICATIVA"
       : "SEM ELEVAÇÃO";
 
-  // Resultado [C108]: vazio enquanto a etapa 1 estiver vazia.
-  const nivelFinal: Nivel | null =
-    etapa1 === null ? null : (Math.max(etapa1, etapa2, etapa3, elevacao ?? 0) as Nivel);
+  // Resultado: vazio enquanto a etapa 1 estiver vazia.
   const etapas = [etapa1, etapa2, etapa3, elevacao] as const;
+  const nivelPelasEtapas = etapa1 === null ? null : mediaDasEtapas(etapas);
+
+  const acionadas = gatilhos.filter((g) => g.acionado).map((g) => g.condicao);
+  const sugestaoGatilhos: SugestaoGatilhos | null =
+    nivelPelasEtapas !== null &&
+    gatilhosAcionados >= MINIMO_GATILHOS_PARA_SUGERIR &&
+    etapa3 > nivelPelasEtapas
+      ? { nivel: etapa3, gatilhos: acionadas }
+      : null;
+  const sugestaoRejeitada =
+    sugestaoGatilhos !== null && rejeicaoValePara(c.rejeicaoGatilhos, sugestaoGatilhos);
+
+  const nivelFinal: Nivel | null =
+    sugestaoGatilhos && !sugestaoRejeitada ? sugestaoGatilhos.nivel : nivelPelasEtapas;
   const definiu = etapas.map((e) => e !== null && e === nivelFinal) as Enquadramento["definiu"];
 
-  // Ordem de prioridade da planilha [C109]: participantes, gatilho, pontuação, elevação.
   const determinante: Determinante | null =
     nivelFinal === null
       ? null
-      : etapa1 === nivelFinal
-        ? "Número de participantes por dia"
-        : etapa3 === nivelFinal
-          ? "Gatilho automático"
-          : etapa2 === nivelFinal
-            ? "Pontuação de complexidade"
-            : "Elevação técnica";
+      : sugestaoGatilhos && !sugestaoRejeitada
+        ? "Gatilho automático"
+        : "Média das etapas";
 
   const pd = n(c.participantesDia);
   const jaE = [
@@ -217,6 +248,9 @@ export function calcularEnquadramento(c: Caracterizacao, periodo: PeriodoDoEvent
     elevacao,
     conferenciaElevacao,
     definiu,
+    nivelPelasEtapas,
+    sugestaoGatilhos,
+    sugestaoRejeitada,
     nivelFinal,
     designacao: nivelFinal === null ? null : designacao(nivelFinal),
     determinante,
@@ -224,6 +258,22 @@ export function calcularEnquadramento(c: Caracterizacao, periodo: PeriodoDoEvent
     pendencias,
     divergencias: divergenciasDeComplexidade(c, dias),
   };
+}
+
+/** Média das etapas preenchidas, arredondada (2,5 vira 3). */
+export function mediaDasEtapas(etapas: readonly (Nivel | null)[]): Nivel {
+  const valores = etapas.filter((e): e is Nivel => e !== null);
+  const media = valores.reduce((a, b) => a + b, 0) / valores.length;
+  return Math.min(4, Math.max(1, Math.round(media))) as Nivel;
+}
+
+/**
+ * A rejeição continua valendo enquanto a sugestão não piorar: mesmos gatilhos
+ * (ou parte deles) e nível sugerido igual ou menor. Gatilho novo reabre a decisão.
+ */
+function rejeicaoValePara(rej: RejeicaoGatilhos | null | undefined, s: SugestaoGatilhos) {
+  if (!rej) return false;
+  return s.nivel <= rej.nivelSugerido && s.gatilhos.every((g) => rej.gatilhos.includes(g));
 }
 
 /**

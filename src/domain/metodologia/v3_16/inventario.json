@@ -113,7 +113,7 @@
         "escopo": 1,
         "feCo2": 2.6309080829,
         "feCh4": 0.0003552081,
-        "feN2o": 2.13125e-05,
+        "feN2o": 2.13125e-5,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -129,7 +129,7 @@
         "escopo": 1,
         "feCo2": 2.930927472,
         "feCh4": 0.0002323674,
-        "feN2o": 4.6473e-06,
+        "feN2o": 4.6473e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -145,7 +145,7 @@
         "escopo": 1,
         "feCo2": 2.066939424,
         "feCh4": 0.0001842192,
-        "feN2o": 3.6844e-06,
+        "feN2o": 3.6844e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -160,8 +160,8 @@
         "unidade": "passageiro.km",
         "escopo": 3,
         "feCo2": 0.13395,
-        "feCh4": 7.8571e-06,
-        "feN2o": 5.0566e-06,
+        "feCh4": 7.8571e-6,
+        "feN2o": 5.0566e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -176,8 +176,8 @@
         "unidade": "passageiro.km",
         "escopo": 3,
         "feCo2": 0.07466,
-        "feCh4": 3.571e-07,
-        "feN2o": 3.4717e-06,
+        "feCh4": 3.571e-7,
+        "feN2o": 3.4717e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -192,8 +192,8 @@
         "unidade": "passageiro.km",
         "escopo": 3,
         "feCo2": 0.08913,
-        "feCh4": 3.571e-07,
-        "feN2o": 4.8679e-06,
+        "feCh4": 3.571e-7,
+        "feN2o": 4.8679e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -208,8 +208,8 @@
         "unidade": "passageiro.km",
         "escopo": 3,
         "feCo2": 0.0284101163,
-        "feCh4": 1.9945e-06,
-        "feN2o": 1.074e-06,
+        "feCh4": 1.9945e-6,
+        "feN2o": 1.074e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -257,7 +257,7 @@
         "escopo": 3,
         "feCo2": 2.6310264856,
         "feCh4": 0.0001847082,
-        "feN2o": 9.94583e-05,
+        "feN2o": 9.94583e-5,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -272,8 +272,8 @@
         "unidade": "m³",
         "escopo": 3,
         "feCo2": 1.998999383,
-        "feCh4": 1.84219e-05,
-        "feN2o": 3.6844e-06,
+        "feCh4": 1.84219e-5,
+        "feN2o": 3.6844e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -288,8 +288,8 @@
         "unidade": "passageiro.km",
         "escopo": 3,
         "feCo2": 0.1094507018,
-        "feCh4": 7.6839e-06,
-        "feN2o": 4.1375e-06,
+        "feCh4": 7.6839e-6,
+        "feN2o": 4.1375e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -338,7 +338,7 @@
         "escopo": 3,
         "feCo2": 2.6310264856,
         "feCh4": 0.0001847082,
-        "feN2o": 9.94583e-05,
+        "feN2o": 9.94583e-5,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -353,8 +353,8 @@
         "unidade": "tonelada.km",
         "escopo": 3,
         "feCo2": 0.1040100908,
-        "feCh4": 7.3019e-06,
-        "feN2o": 3.9318e-06,
+        "feCh4": 7.3019e-6,
+        "feN2o": 3.9318e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -369,8 +369,8 @@
         "unidade": "tonelada.km",
         "escopo": 3,
         "feCo2": 0.2021048188,
-        "feCh4": 1.41885e-05,
-        "feN2o": 7.64e-06,
+        "feCh4": 1.41885e-5,
+        "feN2o": 7.64e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -385,8 +385,8 @@
         "unidade": "tonelada.km",
         "escopo": 3,
         "feCo2": 0.0798266957,
-        "feCh4": 5.6041e-06,
-        "feN2o": 3.0176e-06,
+        "feCh4": 5.6041e-6,
+        "feN2o": 3.0176e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -401,8 +401,8 @@
         "unidade": "tonelada.km",
         "escopo": 3,
         "feCo2": 0.008764548,
-        "feCh4": 4.909e-07,
-        "feN2o": 3.3828e-06,
+        "feCh4": 4.909e-7,
+        "feN2o": 3.3828e-6,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -418,7 +418,7 @@
         "escopo": 3,
         "feCo2": 2.69237,
         "feCh4": 0.0001403929,
-        "feN2o": 8.68302e-05,
+        "feN2o": 8.68302e-5,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -433,8 +433,8 @@
         "unidade": "tonelada.km",
         "escopo": 3,
         "feCo2": 0.74709,
-        "feCh4": 2.7857e-06,
-        "feN2o": 3.10189e-05,
+        "feCh4": 2.7857e-6,
+        "feN2o": 3.10189e-5,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -449,8 +449,8 @@
         "unidade": "tonelada.km",
         "escopo": 3,
         "feCo2": 0.52583,
-        "feCh4": 2e-06,
-        "feN2o": 2.04528e-05,
+        "feCh4": 2e-6,
+        "feN2o": 2.04528e-5,
         "feBiogenico": 0,
         "regra": {
           "tipo": "fixo"
@@ -863,9 +863,7 @@
       "Gás refrigerante R-407C (kg reposto)",
       "Gás refrigerante R-449A (kg reposto)"
     ],
-    "Locadora de gerador": [
-      "Diesel em gerador (litro)"
-    ],
+    "Locadora de gerador": ["Diesel em gerador (litro)"],
     "Agência de viagens": [
       "Avião - trecho curto, até 500 km (passageiro.km)",
       "Avião - trecho médio, 500 a 3.700 km (passageiro.km)",
@@ -883,9 +881,7 @@
       "Trem de passageiros (passageiro.km)",
       "Ônibus fretado - por litro de diesel"
     ],
-    "Hotéis": [
-      "Diária de hospedagem (diária)"
-    ],
+    "Hotéis": ["Diária de hospedagem (diária)"],
     "Alimentação": [
       "Refeição com carne bovina (porção)",
       "Refeição com outras carnes (porção)",
@@ -914,9 +910,7 @@
       "Resíduo enviado a reciclagem (kg)",
       "Resíduo enviado a compostagem (kg)"
     ],
-    "Plataforma de transmissão": [
-      "Transmissão online (espectador.hora)"
-    ]
+    "Plataforma de transmissão": ["Transmissão online (espectador.hora)"]
   },
   "descricoesPorCategoria": {
     "1 Energia": [

@@ -22,7 +22,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { caracterizacaoSchema, type Caracterizacao } from "@/domain/metodologia/caracterizacao";
-import { calcularEnquadramento, type Enquadramento } from "@/domain/metodologia/nivel";
+import {
+  calcularEnquadramento,
+  MINIMO_GATILHOS_PARA_SUGERIR,
+  type Enquadramento,
+} from "@/domain/metodologia/nivel";
 import { CRITERIO_LOGISTICA, NIVEIS, V3_16, type Nivel } from "@/domain/metodologia/v3_16";
 import { useEvento } from "@/lib/evento-atual";
 import { cn } from "@/lib/utils";
@@ -31,6 +35,7 @@ import {
   enquadramentosListar,
   fichaObter,
   fichaSalvar,
+  sugestaoGatilhosDecidir,
 } from "@/api/api.functions";
 
 export const Route = createFileRoute("/_app/e/$eventoId/caracterizacao")({
@@ -70,14 +75,18 @@ function Caracterizacao_() {
     [dados, dataInicio, dataFim],
   );
 
+  const aoAtualizarFicha = (f: Awaited<ReturnType<typeof fichaObter>>) => {
+    setDados(f.dados);
+    setVersao(f.versao);
+    setAlterado(false);
+    qc.setQueryData(["ficha", evento.id], f);
+  };
+
   const salvar = useMutation({
     mutationFn: (d: Caracterizacao) =>
       fichaSalvar({ data: { eventoId: evento.id, versao, dados: d } }),
     onSuccess: (f) => {
-      setDados(f.dados);
-      setVersao(f.versao);
-      setAlterado(false);
-      qc.setQueryData(["ficha", evento.id], f);
+      aoAtualizarFicha(f);
       toast.success("Ficha salva.");
     },
     onError: (e) => toast.error(e.message),
@@ -374,6 +383,11 @@ function Caracterizacao_() {
             <p className="mt-3 text-sm font-semibold">
               Gatilhos acionados: {r.gatilhosAcionados} · Resultado da etapa 3: Nível {r.etapa3}
             </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Com menos de {MINIMO_GATILHOS_PARA_SUGERIR} gatilhos, a etapa 3 entra só na média das
+              etapas. Com {MINIMO_GATILHOS_PARA_SUGERIR} ou mais, o nível da etapa 3 é sugerido como
+              reenquadramento, e o gestor pode aceitar ou rejeitar.
+            </p>
           </Panel>
 
           <Panel title="A.6 Etapa 4 — Elevação técnica (opcional)">
@@ -428,6 +442,15 @@ function Caracterizacao_() {
                 <Dado rotulo="Etapa 3" valor={r.etapa3} />
                 <Dado rotulo="Etapa 4" valor={r.elevacao ?? "—"} />
               </dl>
+              {r.nivelPelasEtapas !== null && (
+                <p className="text-sm text-muted-foreground">
+                  Média das etapas: Nível {r.nivelPelasEtapas}
+                  {r.sugestaoGatilhos &&
+                    (r.sugestaoRejeitada
+                      ? ` · Sugestão dos gatilhos (Nível ${r.sugestaoGatilhos.nivel}) rejeitada`
+                      : ` · Sugestão dos gatilhos: Nível ${r.sugestaoGatilhos.nivel}`)}
+                </p>
+              )}
               <p className="border-t border-border pt-3 text-sm">
                 Nível oficial: <NivelBadge nivel={evento.nivel} />
               </p>
@@ -443,6 +466,16 @@ function Caracterizacao_() {
               )}
             </div>
           </Panel>
+          {r.sugestaoGatilhos && (
+            <SugestaoGatilhos
+              r={r}
+              versao={versao}
+              podeDecidir={evento.podeGerir && !alterado && versao > 0}
+              responsavelSugerido={dados.responsavelGestaoClimatica ?? ""}
+              rejeicao={dados.rejeicaoGatilhos}
+              aoAtualizarFicha={aoAtualizarFicha}
+            />
+          )}
           {evento.podeGerir && (
             <Confirmacao
               r={r}
@@ -532,6 +565,176 @@ function Resultado({ r }: { r: Enquadramento }) {
         </table>
       </Panel>
     </>
+  );
+}
+
+function SugestaoGatilhos({
+  r,
+  versao,
+  podeDecidir,
+  responsavelSugerido,
+  rejeicao,
+  aoAtualizarFicha,
+}: {
+  r: Enquadramento;
+  versao: number;
+  podeDecidir: boolean;
+  responsavelSugerido: string;
+  rejeicao: Caracterizacao["rejeicaoGatilhos"];
+  aoAtualizarFicha: (f: Awaited<ReturnType<typeof fichaObter>>) => void;
+}) {
+  const evento = useEvento();
+  const [rejeitando, setRejeitando] = useState(false);
+  const [responsavel, setResponsavel] = useState(responsavelSugerido);
+  const [motivo, setMotivo] = useState("");
+  useEffect(() => setResponsavel((v) => v || responsavelSugerido), [responsavelSugerido]);
+
+  const decidir = useMutation({
+    mutationFn: (decisao: "rejeitar" | "reconsiderar") =>
+      sugestaoGatilhosDecidir({
+        data:
+          decisao === "rejeitar"
+            ? {
+                decisao,
+                eventoId: evento.id,
+                versao,
+                nivelSugeridoVisto: r.sugestaoGatilhos?.nivel ?? 0,
+                responsavel,
+                motivo,
+              }
+            : { decisao, eventoId: evento.id, versao },
+      }),
+    onSuccess: (f, decisao) => {
+      aoAtualizarFicha(f);
+      setRejeitando(false);
+      setMotivo("");
+      toast.success(
+        decisao === "rejeitar"
+          ? `Reenquadramento rejeitado. Vale o Nível ${f.resultado.nivelFinal} (média das etapas).`
+          : "Rejeição desfeita. A sugestão dos gatilhos voltou a valer.",
+      );
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const s = r.sugestaoGatilhos;
+  if (!s || r.nivelPelasEtapas === null) return null;
+  // Nível oficial já igual ou acima da sugestão: não há o que decidir.
+  if (evento.nivel !== null && evento.nivel >= s.nivel && !r.sugestaoRejeitada) return null;
+
+  const lista = (
+    <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+      {s.gatilhos.map((g) => (
+        <li key={g}>{g}</li>
+      ))}
+    </ul>
+  );
+
+  if (r.sugestaoRejeitada)
+    return (
+      <Panel title="Reenquadramento por gatilhos rejeitado">
+        <div className="space-y-3 text-sm">
+          <p className="text-muted-foreground">
+            Os gatilhos sugeriam Nível {s.nivel}; vale o Nível {r.nivelPelasEtapas}, pela média das
+            etapas.
+          </p>
+          {lista}
+          {rejeicao && (
+            <p className="text-xs">
+              <span className="font-medium">Motivo:</span> {rejeicao.motivo}
+              <span className="text-muted-foreground">
+                {" "}
+                · {rejeicao.responsavel} · {formatarDataHora(rejeicao.em)}
+              </span>
+            </p>
+          )}
+          {evento.podeGerir && (
+            <Button
+              variant="outline"
+              className="w-full"
+              disabled={!podeDecidir || decidir.isPending}
+              onClick={() => decidir.mutate("reconsiderar")}
+            >
+              {decidir.isPending ? "Desfazendo…" : "Reconsiderar a sugestão"}
+            </Button>
+          )}
+        </div>
+      </Panel>
+    );
+
+  const bloqueio = !podeDecidir
+    ? "Salve a ficha antes de decidir."
+    : !responsavel.trim()
+      ? "Informe o responsável."
+      : !motivo.trim()
+        ? "Explique por que o reenquadramento foi rejeitado."
+        : null;
+
+  return (
+    <Panel
+      title={`Reenquadramento sugerido: Nível ${s.nivel}`}
+      hint={`Com ${s.gatilhos.length} gatilhos acionados, o sistema sugere o nível da etapa 3. Sem a sugestão, vale a média das etapas (Nível ${r.nivelPelasEtapas}).`}
+    >
+      <div className="space-y-3 text-sm">
+        <p className="flex items-start gap-2">
+          <Info className="mt-0.5 size-4 shrink-0 text-warning-text" />
+          <span>
+            Gatilhos acionados: {s.gatilhos.length}. Para aceitar, confirme o Nível {s.nivel}{" "}
+            abaixo. Para manter o Nível {r.nivelPelasEtapas}, rejeite o reenquadramento.
+          </span>
+        </p>
+        {lista}
+        {evento.podeGerir &&
+          (rejeitando ? (
+            <>
+              <CampoTextoLivre
+                id="resp-rejeicao"
+                rotulo="Responsável"
+                valor={responsavel}
+                onChange={(v) => setResponsavel(v ?? "")}
+              />
+              <CampoTextoLivre
+                id="motivo-rejeicao"
+                rotulo="Motivo da rejeição"
+                valor={motivo}
+                multilinha
+                onChange={(v) => setMotivo(v ?? "")}
+              />
+              {bloqueio && <p className="text-xs text-muted-foreground">{bloqueio}</p>}
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  disabled={decidir.isPending}
+                  onClick={() => setRejeitando(false)}
+                >
+                  Cancelar
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="flex-1"
+                  disabled={Boolean(bloqueio) || decidir.isPending}
+                  onClick={() => decidir.mutate("rejeitar")}
+                >
+                  {decidir.isPending ? "Rejeitando…" : "Confirmar rejeição"}
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Button
+              variant="outline"
+              className="w-full"
+              disabled={!podeDecidir}
+              onClick={() => setRejeitando(true)}
+            >
+              Rejeitar reenquadramento
+            </Button>
+          ))}
+        {evento.podeGerir && !podeDecidir && !rejeitando && (
+          <p className="text-xs text-muted-foreground">Salve a ficha antes de decidir.</p>
+        )}
+      </div>
+    </Panel>
   );
 }
 
@@ -646,7 +849,9 @@ function Confirmacao({
             ? "Confirmando…"
             : reenquadramento
               ? "Registrar reenquadramento"
-              : "Confirmar enquadramento"}
+              : r.sugestaoGatilhos && !r.sugestaoRejeitada
+                ? `Aceitar e confirmar Nível ${calc}`
+                : "Confirmar enquadramento"}
         </Button>
       </div>
     </Panel>

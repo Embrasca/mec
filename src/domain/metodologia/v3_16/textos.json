@@ -1,46 +1,24 @@
 {
   "fonte": "FERRAMENTA DE CÁLCULO DE EMISSÕES DE EVENTOS  |  MEC | GIZ",
   "versao": "3.16",
-  "formatos": [
-    "Presencial",
-    "Hibrido",
-    "Virtual"
-  ],
-  "simNao": [
-    "Sim",
-    "Não"
-  ],
+  "formatos": ["Presencial", "Hibrido", "Virtual"],
+  "simNao": ["Sim", "Não"],
   "alegacoes": [
     "Emissões quantificadas",
     "Medidas de redução adotadas",
     "Emissões residuais compensadas",
     "Evento carbono neutro"
   ],
-  "logistica": [
-    "Municipal",
-    "Intermunicipal",
-    "Interestadual",
-    "Internacional"
-  ],
+  "logistica": ["Municipal", "Intermunicipal", "Interestadual", "Internacional"],
   "criteriosComplexidade": [
     {
       "rotulo": "Duração",
-      "opcoes": [
-        "1 dia",
-        "2 dias",
-        "3 a 4 dias",
-        "5 dias ou mais"
-      ],
+      "opcoes": ["1 dia", "2 dias", "3 a 4 dias", "5 dias ou mais"],
       "tresPontos": "5 dias ou mais"
     },
     {
       "rotulo": "Abrangência",
-      "opcoes": [
-        "Local",
-        "Regional",
-        "Nacional",
-        "Internacional"
-      ],
+      "opcoes": ["Local", "Regional", "Nacional", "Internacional"],
       "tresPontos": "Internacional"
     },
     {
@@ -105,12 +83,7 @@
     },
     {
       "rotulo": "Logística de materiais e equipamentos",
-      "opcoes": [
-        "Municipal",
-        "Intermunicipal",
-        "Interestadual",
-        "Internacional"
-      ],
+      "opcoes": ["Municipal", "Intermunicipal", "Interestadual", "Internacional"],
       "tresPontos": "Mais de 15 ou logística em varias etapas"
     },
     {
@@ -320,12 +293,7 @@
     {
       "fase": "QUALIDADE",
       "requisito": "Emissões apuradas com dado medido",
-      "porNivel": [
-        "20% ou mais",
-        "40% ou mais",
-        "50% ou mais",
-        "50% ou mais"
-      ]
+      "porNivel": ["20% ou mais", "40% ou mais", "50% ou mais", "50% ou mais"]
     },
     {
       "fase": "QUALIDADE",

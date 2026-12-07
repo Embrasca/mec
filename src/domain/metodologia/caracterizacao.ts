@@ -19,6 +19,17 @@ const umDe = (opcoes: readonly string[]) =>
 
 const opcoesComplexidade = V3_16.criteriosComplexidade.map((c) => c.opcoes as readonly string[]);
 
+export const rejeicaoGatilhosSchema = z.object({
+  /** Condições acionadas no momento da rejeição. */
+  gatilhos: z.array(z.string()).min(2),
+  nivelSugerido: z.union([z.literal(3), z.literal(4)]),
+  nivelMantido: z.number().int().min(1).max(4),
+  motivo: z.string().trim().min(1).max(4000),
+  responsavel: z.string().trim().min(1).max(200),
+  em: z.string(),
+});
+export type RejeicaoGatilhos = z.infer<typeof rejeicaoGatilhosSchema>;
+
 export const caracterizacaoSchema = z.object({
   /** C7. Define o fator de energia elétrica. */
   anoInventario: z.number().int().min(2000).max(2100).nullable(),
@@ -64,6 +75,11 @@ export const caracterizacaoSchema = z.object({
   // A.6 Elevação técnica (opcional)
   elevacaoTecnica: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).nullable(),
   justificativaElevacao: z.string().trim().max(4000).nullable(),
+  /**
+   * Rejeição, pelo gestor, do reenquadramento sugerido pelos gatilhos automáticos.
+   * Só o servidor grava este campo (salvar a ficha preserva o valor do banco).
+   */
+  rejeicaoGatilhos: rejeicaoGatilhosSchema.nullable().default(null),
 });
 
 export type Caracterizacao = z.infer<typeof caracterizacaoSchema>;
@@ -101,6 +117,7 @@ export function caracterizacaoVazia(): Caracterizacao {
     complexidade: V3_16.criteriosComplexidade.map(() => null),
     elevacaoTecnica: null,
     justificativaElevacao: null,
+    rejeicaoGatilhos: null,
   };
 }
 

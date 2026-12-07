@@ -4,6 +4,11 @@ Gestão climática de eventos baseada na **Ferramenta de Cálculo de Emissões d
 O nível de exigência do evento (1 a 4) é calculado a partir da caracterização e passa a
 orientar o restante do sistema.
 
+**Regra do nível:** média das etapas 1 a 4 (a 4 só se preenchida), arredondada (meio sobe).
+Com **2 ou mais gatilhos** acionados, o nível da etapa 3 é **sugerido** como reenquadramento
+quando passa da média; o gestor aceita (confirmando) ou rejeita com motivo, e aí vale a média.
+Um gatilho novo reabre a decisão.
+
 ## O que já existe (Etapas 0 a 8)
 
 | Área | O que faz |

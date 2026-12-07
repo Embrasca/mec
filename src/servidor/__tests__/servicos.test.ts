@@ -14,6 +14,7 @@ import {
 } from "../servicos/eventos.server";
 import {
   confirmarEnquadramento,
+  decidirSugestaoGatilhos,
   listarAuditoria,
   listarEnquadramentos,
   marcarRequisito,
@@ -263,9 +264,61 @@ describe("caracterização e enquadramento", () => {
     ).rejects.toThrow(/só sobe/);
   });
 
+  it("o gestor pode rejeitar o reenquadramento sugerido pelos gatilhos", async () => {
+    // 1.500 por dia e um 3º gatilho (itinerante): média 3, gatilhos sugerem 4.
+    const maior = { ...fichaNivel3(), participantesDia: 1500, itinerante: "Sim" };
+    let ficha = await salvarFicha(equipe.id, { eventoId, versao: 2, dados: maior });
+    expect(ficha.resultado.nivelPelasEtapas).toBe(3);
+    expect(ficha.resultado.sugestaoGatilhos?.nivel).toBe(4);
+    expect(ficha.resultado.nivelFinal).toBe(4);
+
+    const rejeitar = {
+      decisao: "rejeitar" as const,
+      eventoId,
+      versao: 3,
+      nivelSugeridoVisto: 4,
+      responsavel: "Comissão",
+      motivo: "Itinerância de um só dia, sem impacto relevante",
+    };
+    await expect(decidirSugestaoGatilhos(equipe.id, rejeitar)).rejects.toThrow(/gestor/);
+    await expect(
+      decidirSugestaoGatilhos(gestora.id, { ...rejeitar, motivo: " " }),
+    ).rejects.toThrow();
+    ficha = await decidirSugestaoGatilhos(gestora.id, rejeitar);
+    expect(ficha.versao).toBe(4);
+    expect(ficha.resultado.sugestaoRejeitada).toBe(true);
+    expect(ficha.resultado.nivelFinal).toBe(3);
+    expect(ficha.dados.rejeicaoGatilhos?.motivo).toMatch(/Itinerância/);
+
+    // Rejeitado, a média (3) não passa do nível oficial: nada a reenquadrar.
+    await expect(
+      confirmarEnquadramento(gestora.id, {
+        eventoId,
+        nivelVisto: 3,
+        responsavel: "Comissão",
+        oQueMudou: "Público maior",
+        limitacaoDeclarada: null,
+      }),
+    ).rejects.toThrow(/continua 3/);
+
+    // A equipe salva a ficha sem mexer na decisão, mesmo mandando outra coisa.
+    ficha = await salvarFicha(equipe.id, {
+      eventoId,
+      versao: 4,
+      dados: { ...maior, rejeicaoGatilhos: null },
+    });
+    expect(ficha.resultado.sugestaoRejeitada).toBe(true);
+
+    ficha = await decidirSugestaoGatilhos(gestora.id, {
+      decisao: "reconsiderar",
+      eventoId,
+      versao: 5,
+    });
+    expect(ficha.resultado.sugestaoRejeitada).toBe(false);
+    expect(ficha.resultado.nivelFinal).toBe(4);
+  });
+
   it("subir de nível exige registro de reenquadramento", async () => {
-    const maior = { ...fichaNivel3(), participantesDia: 1500 };
-    await salvarFicha(equipe.id, { eventoId, versao: 2, dados: maior });
     const base = { eventoId, nivelVisto: 4, responsavel: "Comissão", limitacaoDeclarada: null };
     await expect(confirmarEnquadramento(gestora.id, { ...base, oQueMudou: null })).rejects.toThrow(
       /o que mudou/,
@@ -318,7 +371,13 @@ describe("acompanhamento e auditoria", () => {
   it("auditoria: gestora vê a do evento; equipe não vê nada", async () => {
     const daGestora = await listarAuditoria(gestora.id, eventoId);
     expect(daGestora.map((l) => l.acao)).toEqual(
-      expect.arrayContaining(["criar_evento", "salvar_caracterizacao", "reenquadrar"]),
+      expect.arrayContaining([
+        "criar_evento",
+        "salvar_caracterizacao",
+        "rejeitar_reenquadramento",
+        "reconsiderar_reenquadramento",
+        "reenquadrar",
+      ]),
     );
     expect(await listarAuditoria(equipe.id, eventoId)).toEqual([]);
     await expect(comoUsuario(admin.id, (sql) => sql("delete from auditoria"))).rejects.toThrow(
