@@ -69,6 +69,7 @@ import {
   criarEvento,
   atualizarEvento,
   arquivarEvento,
+  excluirEvento,
   listarEquipe,
   adicionarMembro,
   removerMembro,
@@ -184,6 +185,13 @@ export const eventoArquivar = createServerFn({ method: "POST" })
   .validator((d: { id: string; arquivar: boolean }) => d)
   .handler(({ context, data }) =>
     arquivarEvento(context.usuarioId, data.id, data.arquivar === true),
+  );
+
+export const eventoExcluir = createServerFn({ method: "POST" })
+  .middleware([autenticado])
+  .validator((d: { id: string; confirmacaoNome: string }) => d)
+  .handler(({ context, data }) =>
+    excluirEvento(context.usuarioId, data.id, String(data.confirmacaoNome ?? "")),
   );
 
 export const equipeListar = createServerFn({ method: "POST" })

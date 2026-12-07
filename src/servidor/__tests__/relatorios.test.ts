@@ -5,7 +5,7 @@ import { correspondencia } from "@/domain/relatorio";
 import { abasDoRelatorio } from "@/lib/planilha-do-relatorio";
 import { gerarXlsx } from "@/lib/xlsx";
 import { comoUsuario, usarDriver } from "../db.server";
-import { adicionarMembro, criarEvento } from "../servicos/eventos.server";
+import { adicionarMembro, criarEvento, excluirEvento } from "../servicos/eventos.server";
 import { confirmarEnquadramento, salvarFicha } from "../servicos/governanca.server";
 import { fecharInventario, salvarInventario } from "../servicos/inventario.server";
 import { salvarCompensacao } from "../servicos/posEvento.server";
@@ -21,6 +21,7 @@ import {
 import { criarBancoDeTeste } from "./banco-de-teste";
 
 let banco: Awaited<ReturnType<typeof criarBancoDeTeste>>;
+let admin: { id: string; email: string };
 let gestora: { id: string; email: string };
 let equipe: { id: string; email: string };
 let leitor: { id: string; email: string };
@@ -36,7 +37,7 @@ const linha = {
 
 beforeAll(async () => {
   banco = await criarBancoDeTeste();
-  const admin = await banco.conta("Admin", { admin: true });
+  admin = await banco.conta("Admin", { admin: true });
   gestora = await banco.conta("Gestora");
   equipe = await banco.conta("Equipe");
   leitor = await banco.conta("Leitor");
@@ -208,5 +209,32 @@ describe("relatórios", () => {
     expect(canonico({ b: 1, a: [{ d: null, c: "x" }] })).toBe(
       canonico({ a: [{ c: "x", d: null }], b: 1 }),
     );
+  });
+
+  it("só a administração exclui o evento, com inventários fechados e relatórios", async () => {
+    await expect(excluirEvento(gestora.id, eventoId, "Seminário")).rejects.toThrow(/administração/);
+    await expect(
+      comoUsuario(gestora.id, (sql) => sql("select app.excluir_evento($1)", [eventoId])),
+    ).rejects.toThrow(/administração/);
+    await expect(excluirEvento(admin.id, eventoId, "Outro nome")).rejects.toThrow(/não confere/);
+    await excluirEvento(admin.id, eventoId, "Seminário");
+    for (const t of [
+      "eventos",
+      "inventarios",
+      "inventario_linhas",
+      "relatorios",
+      "evento_membros",
+    ]) {
+      const { rows } = await banco.db.query<{ n: number }>(
+        `select count(*)::int as n from ${t} where ${t === "eventos" ? "id" : "evento_id"} = $1`,
+        [eventoId],
+      );
+      expect(rows[0]!.n).toBe(0);
+    }
+    const { rows } = await banco.db.query<{ n: number }>(
+      "select count(*)::int as n from auditoria where acao = 'excluir_evento' and entidade_id = $1",
+      [eventoId],
+    );
+    expect(rows[0]!.n).toBe(1);
   });
 });
