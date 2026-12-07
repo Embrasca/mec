@@ -177,6 +177,27 @@ export async function arquivarEvento(atorId: string, eventoId: string, arquivar:
   });
 }
 
+/** Exclusão definitiva: o evento e tudo o que pertence a ele. Só a administração. */
+export async function excluirEvento(atorId: string, eventoId: string, confirmacaoNome: string) {
+  const id = z.string().uuid().parse(eventoId);
+  return comoUsuario(atorId, async (sql) => {
+    await exigirAdmin(sql);
+    const evento = await eventoVisivel(sql, id);
+    if (confirmacaoNome.trim() !== evento.nome.trim())
+      throw new ErroDeNegocio("O nome digitado não confere com o nome do evento.");
+    const [r] = await sql<{ ok: boolean }>("select app.excluir_evento($1) as ok", [id]);
+    if (!r?.ok) throw new ErroDeNegocio("Evento não encontrado.");
+    await auditar(sql, {
+      usuarioId: atorId,
+      acao: "excluir_evento",
+      entidade: "evento",
+      entidadeId: id,
+      detalhes: { nome: evento.nome, instituicao: evento.instituicao, cidade: evento.cidade },
+    });
+    return { ok: true };
+  });
+}
+
 // ---------------------------------------------------------------------
 // Equipe
 // ---------------------------------------------------------------------

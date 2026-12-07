@@ -30,7 +30,7 @@ Um gatilho novo reabre a decisão.
 
 ### Papéis
 
-- **Administração da plataforma**: cria eventos e contas, vê tudo, arquiva eventos.
+- **Administração da plataforma**: cria eventos e contas, vê tudo, arquiva e exclui eventos.
 - **Gestor do evento**: edita o cadastro, monta a equipe e confirma o enquadramento.
 - **Equipe**: preenche a caracterização e o acompanhamento.
 - **Revisor** e **Leitor**: consultam, sem editar.

@@ -12,6 +12,7 @@ import {
   eventoArquivar,
   eventoAtualizar,
   eventoDefinirBase,
+  eventoExcluir,
 } from "@/api/api.functions";
 
 export const Route = createFileRoute("/_app/e/$eventoId/cadastro")({
@@ -35,6 +36,30 @@ function Cadastro() {
     },
     onError: (e) => toast.error(e.message),
   });
+
+  const excluir = useMutation({
+    mutationFn: (confirmacaoNome: string) =>
+      eventoExcluir({ data: { id: evento.id, confirmacaoNome } }),
+    onSuccess: async () => {
+      qc.removeQueries({ queryKey: ["evento", evento.id] });
+      await qc.invalidateQueries({ queryKey: ["eventos"] });
+      toast.success("Evento excluído.");
+      void navegar({ to: "/eventos" });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  function pedirExclusao() {
+    const digitado = window.prompt(
+      `Excluir o evento "${evento.nome}" de forma definitiva?\n\nTodos os dados do evento (caracterização, inventários, relatórios, ESG, equipe etc.) serão apagados e não poderão ser recuperados.\n\nPara confirmar, digite o nome do evento:`,
+    );
+    if (digitado === null) return;
+    if (digitado.trim() !== evento.nome.trim()) {
+      toast.error("O nome digitado não confere. Nada foi excluído.");
+      return;
+    }
+    excluir.mutate(digitado);
+  }
 
   return (
     <>
@@ -86,6 +111,16 @@ function Cadastro() {
             }
           >
             {evento.arquivado ? "Reabrir evento" : "Arquivar evento"}
+          </Button>
+        </Panel>
+      )}
+      {perfil?.adminPlataforma && (
+        <Panel
+          title="Exclusão"
+          hint="Evento excluído é apagado de vez, com todos os seus dados. Não há como desfazer."
+        >
+          <Button variant="outline" disabled={excluir.isPending} onClick={pedirExclusao}>
+            Excluir evento
           </Button>
         </Panel>
       )}
